@@ -126,7 +126,7 @@ function render({ rows, cmds }) {
     ["Energi", last.energy_kwh, "kWh", 1], ["Faktor daya", last.pf, "", 2]
   ]);
 
-  $("motorState").textContent = !online ? "tidak diketahui" : last.inv_running ? `JALAN, ${fmt(last.inv_freq_hz)} Hz` : "BERHENTI";
+  $("motorState").textContent = !online || last.inv_running == null ? "tidak diketahui" : last.inv_running ? `JALAN, ${fmt(last.inv_freq_hz)} Hz` : "BERHENTI";
   $("start").disabled = $("setFreq").disabled = !online;   // STOP selalu bisa ditekan
 
   const view = rows.filter(r => Date.now() - new Date(r.ts) < 3600e3);
