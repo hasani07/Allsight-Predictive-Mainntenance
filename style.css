@@ -115,8 +115,37 @@ dt{color:var(--muted)} dd{margin:0;font-weight:500;text-align:right}
 .gauge-legend span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .gauge-legend em{font-style:normal}
 
+/* Zona standar (ISO/IEC) */
+.iso{display:grid;gap:14px;margin-top:16px}
+.iso-top{display:flex;align-items:baseline;gap:8px;font-size:13px;color:var(--muted)}
+.iso-top strong{color:var(--ink);font-size:15px;font-weight:600}
+.iso-top b{font-weight:600;font-variant-numeric:tabular-nums}
+.zone{margin-left:auto;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#eef2f0;color:var(--muted);white-space:nowrap}
+.zone.zA,.zone.znormal{background:var(--mint);color:#17694f}
+.zone.zB{background:#e6f4d9;color:#4d7a1c}
+.zone.zC,.zone.zwaspada{background:#fff2d3;color:#8a6100}
+.zone.zD,.zone.zbahaya{background:#ffe0e0;color:var(--red)}
+.zbar{position:relative;display:flex;height:9px;margin:8px 0 5px;border-radius:99px;overflow:visible}
+.zbar span{height:100%;position:relative}
+.zbar span:first-child{border-radius:99px 0 0 99px}
+.zbar span:last-of-type{border-radius:0 99px 99px 0}
+.zbar span em{position:absolute;right:-1px;top:12px;transform:translateX(50%);font:500 10px Inter,sans-serif;color:var(--muted);font-style:normal}
+.zbar span:last-of-type em{display:none}
+.zbar i{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--green);border:3px solid #fff;
+  box-shadow:0 2px 6px rgba(0,0,0,.25);transition:left 1s var(--ease);z-index:1}
+.iso-row small{display:block;margin-top:19px;font-size:11.5px;line-height:1.35}
+
+/* Pilihan rentang grafik */
+.seg{display:inline-flex;background:#fff;border-radius:999px;padding:3px;box-shadow:var(--shadow)}
+.seg button{border:0;background:none;font:600 12.5px Inter,sans-serif;color:var(--muted);padding:5px 12px;border-radius:999px;cursor:pointer;transition:.25s}
+.seg button.on{background:var(--green);color:#fff}
+body[data-view="kontrol"] .seg{display:none}
+.stat{display:flex;gap:12px;font-size:12px;color:var(--muted);flex-wrap:wrap;justify-content:flex-end}
+.stat b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.stat .now b{font-size:15px}
+
 /* Cincin skor */
-.ring-wrap{position:relative;width:clamp(120px,10vw,180px);aspect-ratio:1;margin:4px auto 0}
+.ring-wrap{position:relative;width:clamp(110px,8vw,150px);aspect-ratio:1;margin:4px auto 0}
 .ring{width:100%;height:100%;transform:rotate(-90deg)}
 .ring circle{stroke-width:11;fill:none}
 .ring-bg{stroke:var(--mint)}
@@ -127,7 +156,7 @@ dt{color:var(--muted)} dd{margin:0;font-weight:500;text-align:right}
 .issues{margin:10px 0 0;padding-left:18px;font-size:13px;color:#8a3b1a}
 
 /* Bar kapsul (motor & baterai) */
-.motor-body,.soc{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
+.motor-body,.soc{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .soc{justify-content:center;gap:28px;align-items:center;padding:6px 0}
 .pill-bar{position:relative;width:46px;height:120px;border-radius:30px;background:repeating-linear-gradient(135deg,#ffe6d6 0 6px,#fff1e8 6px 12px);overflow:hidden;flex:none}
 .pill-bar.tall{width:64px;height:190px;background:repeating-linear-gradient(135deg,var(--mint) 0 6px,#ecf8f2 6px 12px)}
@@ -216,6 +245,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
   .view{gap:12px}
   .s3,.s4,.s5,.s6,.s7,.s8,.motor-card{grid-column:span 12}
   .top h1{font-size:24px}
+  .top{flex-direction:column;align-items:flex-start;margin-bottom:14px}
+  .top-right{justify-content:flex-start}
   .gauge-legend em{display:none}
   .view>.hero{flex-direction:column;align-items:flex-start;padding:22px}
   .hero .hero-title{font-size:24px} .hero em{font-size:28px}

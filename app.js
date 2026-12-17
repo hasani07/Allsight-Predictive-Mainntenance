@@ -109,37 +109,152 @@ function tiles(id, items) {
 }
 
 // ---------- Grafik ----------
+let RANGE_MIN = 60;                      // rentang grafik, menit
 const charts = {};
-function chart(id, rows, key, color) {
-  if (!window.Chart) return;
-  const labels = rows.map(r => new Date(r.ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }));
-  const data = rows.map(r => r[key]);
-  if (!charts[id]) charts[id] = new Chart($(id), {
-    type: "line",
-    data: { labels, datasets: [{ data, borderColor: color, borderWidth: 2.2, pointRadius: 0, tension: 0.35, fill: true,
-      backgroundColor: ctx => {
-        const a = ctx.chart.chartArea;
-        if (!a) return color + "22";
-        const g = ctx.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
-        g.addColorStop(0, color + "55"); g.addColorStop(1, color + "00");
-        return g;
-      } }] },
-    options: { animation: REDUCED ? false : { duration: 1000, easing: "easeOutQuart" }, maintainAspectRatio: false,
-      plugins: { legend: { display: false },
-        tooltip: { backgroundColor: "#0f3a33", padding: 10, cornerRadius: 10, displayColors: false } },
-      scales: {
-        x: { ticks: { maxTicksLimit: 6, maxRotation: 0, color: "#7d918c" }, grid: { display: false }, border: { display: false } },
-        y: { ticks: { maxTicksLimit: 5, color: "#7d918c" }, grid: { color: "#e8efec" }, border: { display: false } } },
-      interaction: { intersect: false, mode: "index" } }
-  });
-  else { charts[id].data.labels = labels; charts[id].data.datasets[0].data = data; charts[id].update("none"); }
+
+// Garis ambang dan pita zona di belakang grafik.
+const bandsPlugin = {
+  id: "bands",
+  beforeDatasetsDraw(c) {
+    const b = c.options.plugins.bands;
+    if (!b) return;
+    const { ctx, chartArea: a, scales: { y } } = c;
+    ctx.save();
+    for (const z of b.zones || []) {
+      const top = Math.max(a.top, y.getPixelForValue(z.to == null ? y.max : z.to));
+      const bot = Math.min(a.bottom, y.getPixelForValue(z.from == null ? y.min : z.from));
+      if (bot > top) { ctx.fillStyle = z.color; ctx.fillRect(a.left, top, a.right - a.left, bot - top); }
+    }
+    ctx.font = "600 10.5px Inter, sans-serif"; ctx.textAlign = "right";
+    for (const l of b.lines || []) {
+      const py = y.getPixelForValue(l.value);
+      if (py < a.top - 1 || py > a.bottom + 1) continue;
+      ctx.strokeStyle = l.color; ctx.lineWidth = 1.2; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(a.left, py); ctx.lineTo(a.right, py); ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = l.color; ctx.fillText(l.label, a.right - 4, py - 5);
+    }
+    ctx.restore();
+  }
+};
+
+// Titik terlalu banyak diringkas jadi rata-rata per kelompok (maks ~300 titik).
+function downsample(rows, key, max = 300) {
+  const pts = rows.filter(r => r[key] != null).map(r => [new Date(r.ts).getTime(), Number(r[key])]);
+  if (pts.length <= max) return pts;
+  const step = pts.length / max, out = [];
+  for (let i = 0; i < max; i++) {
+    const g = pts.slice(Math.floor(i * step), Math.floor((i + 1) * step));
+    out.push([g[g.length - 1][0], g.reduce((s, p) => s + p[1], 0) / g.length]);
+  }
+  return out;
 }
+
+function chart(id, rows, key, color, unit, dec = 2, bands = null) {
+  if (!window.Chart) return;
+  const pts = downsample(rows, key);
+  const labels = pts.map(p => new Date(p[0]).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }));
+  const data = pts.map(p => p[1]);
+
+  // Ringkasan di pojok kartu: terkini, min, maks.
+  const head = $(id).closest(".card").querySelector(".card-head");
+  let st = head.querySelector(".stat");
+  if (!st) { st = document.createElement("div"); st.className = "stat"; head.appendChild(st); }
+  st.innerHTML = data.length
+    ? `<span>min <b>${Math.min(...data).toFixed(dec)}</b></span><span>maks <b>${Math.max(...data).toFixed(dec)}</b></span><span class="now">terkini <b>${data[data.length - 1].toFixed(dec)}</b> ${unit}</span>`
+    : `<span>belum ada data</span>`;
+
+  // Sumbu dibuat cukup tinggi agar batas berikutnya terlihat.
+  const max = data.length ? Math.max(...data) : 0;
+  const next = bands && (bands.lines || []).map(l => l.value).filter(v => v > max).sort((a, b) => a - b)[0];
+  const suggestedMax = next !== undefined ? next * 1.08 : undefined;
+
+  if (!charts[id]) {
+    charts[id] = new Chart($(id), {
+      type: "line",
+      data: { labels, datasets: [{ data, borderColor: color, borderWidth: 2.4, tension: 0.4, cubicInterpolationMode: "monotone",
+        pointRadius: 0, pointHoverRadius: 5, pointHoverBackgroundColor: color, pointHoverBorderColor: "#fff", pointHoverBorderWidth: 2,
+        fill: true,
+        backgroundColor: ctx => {
+          const a = ctx.chart.chartArea;
+          if (!a) return color + "22";
+          const g = ctx.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
+          g.addColorStop(0, color + "50"); g.addColorStop(0.7, color + "10"); g.addColorStop(1, color + "00");
+          return g;
+        } }] },
+      options: {
+        animation: REDUCED ? false : { duration: 1100, easing: "easeOutQuart" },
+        maintainAspectRatio: false,
+        layout: { padding: { top: 6 } },
+        plugins: {
+          legend: { display: false },
+          bands,
+          tooltip: { backgroundColor: "#0f3a33", titleColor: "#9ec4b9", bodyColor: "#fff", padding: 12, cornerRadius: 12,
+            displayColors: false, titleFont: { weight: "500" }, bodyFont: { size: 14, weight: "600" },
+            callbacks: { label: c => `${Number(c.raw).toFixed(dec)} ${unit}` } }
+        },
+        scales: {
+          x: { ticks: { maxTicksLimit: 6, maxRotation: 0, color: "#8a9c97", font: { size: 11 } }, grid: { display: false }, border: { display: false } },
+          y: { suggestedMax, ticks: { maxTicksLimit: 5, color: "#8a9c97", font: { size: 11 }, padding: 8 },
+               grid: { color: "rgba(15,36,32,.06)", drawTicks: false }, border: { display: false } }
+        },
+        interaction: { intersect: false, mode: "index" },
+        hover: { intersect: false }
+      },
+      plugins: [bandsPlugin, {
+        id: "crosshair",          // garis vertikal mengikuti kursor
+        afterDatasetsDraw(c) {
+          const act = c.tooltip && c.tooltip.getActiveElements();
+          if (!act || !act.length) return;
+          const x = act[0].element.x, { top, bottom } = c.chartArea, ctx = c.ctx;
+          ctx.save(); ctx.strokeStyle = "rgba(15,58,51,.25)"; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke(); ctx.restore();
+        }
+      }]
+    });
+  } else {
+    const c = charts[id];
+    c.data.labels = labels; c.data.datasets[0].data = data;
+    c.options.plugins.bands = bands; c.options.scales.y.suggestedMax = suggestedMax;
+    c.update("none");
+  }
+}
+
+// Pita zona dari daftar batas: [{v, label, color}] → zona berwarna + garis putus-putus.
+function zones(limits, fills) {
+  const z = [], l = [];
+  limits.forEach((x, i) => {
+    z.push({ from: i ? limits[i - 1].v : null, to: x.v, color: fills[i] });
+    l.push({ value: x.v, label: x.label, color: x.color });
+  });
+  z.push({ from: limits[limits.length - 1].v, to: null, color: fills[limits.length] });
+  return { zones: z, lines: l };
+}
+
+// Bar zona kecil (ISO/IEC) dengan penanda nilai.
+function zbar(id, value, edges, colors, maxV) {
+  const box = $(id);
+  if (!box._built) {
+    let prev = 0;
+    box.innerHTML = edges.concat(maxV).map((e, i) => {
+      const w = (e - prev) / maxV * 100; prev = e;
+      return `<span style="width:${w}%;background:${colors[i]}"><em>${i < edges.length ? e : ""}</em></span>`;
+    }).join("") + "<i></i>";
+    box._built = true;
+  }
+  const m = box.querySelector("i");
+  m.style.display = value == null ? "none" : "";
+  if (value != null) m.style.left = Math.min(100, Math.max(0, value / maxV * 100)) + "%";
+}
+const eta = h => h == null ? null : h < 1 ? `± ${Math.max(1, Math.round(h * 60))} menit` : h < 48 ? `± ${Math.round(h)} jam` : `± ${Math.round(h / 24)} hari`;
 
 const list = (id, pairs) => $(id).innerHTML = pairs.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
 const pct = (v, max) => Math.max(0, Math.min(100, (v || 0) / max * 100));
 
 // ---------- Tampilan ----------
-function render({ rows, cmds }) {
+let lastData = null;
+function render(d) {
+  lastData = d;
+  const { rows, cmds } = d;
   const last = rows[rows.length - 1] || {};
   const online = !!last.ts && Date.now() - new Date(last.ts) < OFFLINE_MS;
   $("online").textContent = online ? "Perangkat online" : "Perangkat offline";
@@ -175,8 +290,26 @@ function render({ rows, cmds }) {
   countTo($("healthScore"), score, 0);
   $("ringFg").style.strokeDashoffset = 326.7 * (1 - (score || 0) / 100);
   $("ringFg").style.stroke = hr === 0 ? "var(--emerald)" : hr === 1 ? "var(--amber)" : "var(--red)";
-  list("healthInfo", [["Getaran menuju bahaya",
-    h.vibEtaHours ? `± ${Math.round(h.vibEtaHours)} jam lagi` : "tidak ada tren naik"]]);
+  const VZ = h.std.vib, TZ = h.std.temp;
+  const vib = online ? h.vib : null, tmp = online ? h.temp : null;
+  countTo($("vibVal"), vib ? vib.value : null, 2);
+  $("vibZone").textContent = vib ? "Zona " + vib.zone : "–";
+  $("vibZone").className = "zone" + (vib ? " z" + vib.zone : "");
+  $("vibZone").title = vib ? vib.label : "";
+  zbar("vibBar", vib ? vib.value : null, [VZ.ab, VZ.bc, VZ.cd], ["#bfe8d6", "#d9efc4", "#ffe2a0", "#ffb8b8"], VZ.cd * 1.3);
+  $("vibStd").textContent = `ISO 10816-1 ${VZ.name}` + (vib ? `: ${vib.label}` : "");
+  countTo($("tempVal"), tmp ? tmp.value : null, 1);
+  const tz = { normal: "Normal", waspada: "Waspada", bahaya: "Bahaya" };
+  $("tempZone").textContent = tmp ? tz[tmp.zone] : "–";
+  $("tempZone").className = "zone" + (tmp ? " z" + tmp.zone : "");
+  zbar("tempBar", tmp ? tmp.value : null, [TZ.waspada, TZ.bahaya], ["#bfe8d6", "#ffe2a0", "#ffb8b8"], TZ.bahaya + 25);
+  $("tempStd").textContent = `IEC 60034-1 isolasi kelas ${TZ.cls} (belitan maks ${TZ.winding} °C, batas bodi ± ${TZ.bahaya} °C)`;
+  list("healthInfo", [
+    ["Getaran ke zona C", vib ? (vib.zone >= "C" ? "sudah tercapai" : eta(vib.etaC) || "tidak ada tren naik") : "–"],
+    ["Getaran ke zona D", vib ? (vib.zone === "D" ? "sudah tercapai" : eta(vib.etaD) || "tidak ada tren naik") : "–"],
+    ["Perubahan dari normal", vib && vib.change != null ? `${vib.change >= 0 ? "+" : ""}${vib.change.toFixed(2)} mm/s (batas ${vib.changeLimit.toFixed(2)})` : "menunggu data 1 jam"],
+    ["Suhu ke batas waspada", tmp ? (tmp.zone !== "normal" ? "sudah tercapai" : eta(tmp.etaWaspada) || "tidak ada tren naik") : "–"]
+  ]);
   $("issues").innerHTML = h.issues.map(i => `<li>${i}</li>`).join("");
 
   // Peringatan
@@ -217,12 +350,23 @@ function render({ rows, cmds }) {
   $("motorBar").style.height = pct(known ? last.inv_freq_hz : 0, 50) + "%";
   $("start").disabled = $("setFreq").disabled = !online;   // STOP selalu bisa ditekan
 
-  // Grafik 1 jam terakhir
-  const view = rows.filter(r => Date.now() - new Date(r.ts) < 3600e3);
-  chart("cWater", view, "water_level_m", "#0b6e8a"); chart("cRain", view, "rain_total_mm", "#3b5bdb");
-  chart("cVib", view, "vib_mms", "#7048a8"); chart("cTemp", view, "temp_c", "#d0632a");
-  chart("cBatt", view, "batt_v", "#2a9d78"); chart("cPv", view, "pv_v", "#ee8a57");
-  chart("cPress", view, "pressure_bar", "#17694f"); chart("cPower", view, "power_kw", "#b07d00");
+  // Grafik sesuai rentang yang dipilih
+  const view = rows.filter(r => Date.now() - new Date(r.ts) < RANGE_MIN * 60e3);
+  const W = C.WATER;
+  chart("cWater", view, "water_level_m", "#0b6e8a", "m", 2, zones(
+    [{ v: W.waspada, label: "Waspada", color: "#b8860b" }, { v: W.siaga, label: "Siaga", color: "#c2581c" }, { v: W.awas, label: "Awas", color: "#c62828" }],
+    ["rgba(42,157,120,.05)", "rgba(240,180,40,.08)", "rgba(240,130,60,.09)", "rgba(214,69,69,.1)"]));
+  chart("cRain", view, "rain_total_mm", "#3b5bdb", "mm", 1);
+  chart("cVib", view, "vib_mms", "#7048a8", "mm/s", 2, zones(
+    [{ v: VZ.ab, label: "A/B", color: "#5f8f3e" }, { v: VZ.bc, label: "B/C", color: "#b8860b" }, { v: VZ.cd, label: "C/D", color: "#c62828" }],
+    ["rgba(42,157,120,.06)", "rgba(120,190,80,.06)", "rgba(240,180,40,.09)", "rgba(214,69,69,.1)"]));
+  chart("cTemp", view, "temp_c", "#d0632a", "°C", 1, zones(
+    [{ v: TZ.waspada, label: "Waspada", color: "#b8860b" }, { v: TZ.bahaya, label: `Batas kelas ${TZ.cls}`, color: "#c62828" }],
+    ["rgba(42,157,120,.05)", "rgba(240,180,40,.09)", "rgba(214,69,69,.1)"]));
+  chart("cBatt", view, "batt_v", "#2a9d78", "V", 2);
+  chart("cPv", view, "pv_v", "#ee8a57", "V", 2);
+  chart("cPress", view, "pressure_bar", "#17694f", "bar", 2);
+  chart("cPower", view, "power_kw", "#b07d00", "kW", 2);
 
   // Riwayat perintah
   const names = { start: "Jalankan", stop: "Stop", set_freq: "Atur frekuensi" };
@@ -251,12 +395,18 @@ function show(name) {
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
   $("viewTitle").textContent = VIEWS[name];
+  document.body.dataset.view = name;
   moveInd();
   if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
   scrollTo({ top: 0, behavior: REDUCED ? "auto" : "smooth" });
 }
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => show(b.dataset.view)));
 addEventListener("resize", moveInd);
+document.querySelectorAll("#range button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#range button").forEach(x => x.classList.toggle("on", x === b));
+  RANGE_MIN = Number(b.dataset.r);
+  if (lastData) render(lastData);
+}));
 show(location.hash.slice(1));
 
 function tickClock() {

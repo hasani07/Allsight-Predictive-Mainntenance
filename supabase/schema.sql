@@ -29,7 +29,13 @@ create table if not exists readings (
   energy_kwh double precision,
   pf real,
   inv_running boolean,
-  inv_freq_hz real
+  inv_freq_hz real,
+  pv_v real,                        -- panel surya (EPEVER)
+  pv_a real,
+  batt_v real,
+  batt_a real,
+  load_a real,
+  batt_soc real
 );
 create index if not exists readings_device_ts on readings (device_id, ts desc);
 
@@ -110,10 +116,12 @@ begin
 
   r := jsonb_populate_record(null::readings, p_data);
   insert into readings (device_id, water_level_m, rain_total_mm, pressure_bar, vib_mms,
-    temp_c, voltage_v, current_a, power_kw, energy_kwh, pf, inv_running, inv_freq_hz)
+    temp_c, voltage_v, current_a, power_kw, energy_kwh, pf, inv_running, inv_freq_hz,
+    pv_v, pv_a, batt_v, batt_a, load_a, batt_soc)
   values (p_device, r.water_level_m, r.rain_total_mm, r.pressure_bar, r.vib_mms,
     r.temp_c, r.voltage_v, r.current_a, r.power_kw, r.energy_kwh, r.pf,
-    r.inv_running, r.inv_freq_hz);
+    r.inv_running, r.inv_freq_hz,
+    r.pv_v, r.pv_a, r.batt_v, r.batt_a, r.load_a, r.batt_soc);
 
   -- Perintah basi tidak boleh dijalankan (mis. ESP32 sempat offline).
   update commands set status = 'expired'
