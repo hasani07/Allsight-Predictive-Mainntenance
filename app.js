@@ -18,7 +18,9 @@ function demoSource() {
     rows.push({ ts: new Date(ts).toISOString(), water_level_m: level, rain_total_mm: rain,
       pressure_bar: running ? 2.4 * load ** 2 + n() * 0.1 : 0, vib_mms: running ? 0.9 * load + n() * 0.1 : 0.05,
       temp_c: 34 + 18 * load + n(), voltage_v: 224 + n() * 4, current_a: power * 1000 / (224 * 0.85),
-      power_kw: power, energy_kwh: energy, pf: 0.85, inv_running: running, inv_freq_hz: running ? hz : 0 });
+      power_kw: power, energy_kwh: energy, pf: 0.85, inv_running: running, inv_freq_hz: running ? hz : 0,
+      pv_v: 17.5 + n(), pv_a: 1.2 + n() * 0.2, batt_v: 12.8 + n() * 0.1, batt_a: 1.5 + n() * 0.2,
+      load_a: 0.4 + n() * 0.05, batt_soc: 72 });
     if (rows.length > 1500) rows.shift();
   }
   const now = Date.now();
@@ -109,13 +111,20 @@ function render({ rows, cmds }) {
     h.vibEtaHours ? `± ${Math.round(h.vibEtaHours)} jam lagi jika tren berlanjut` : "tidak ada tren naik / data belum cukup"]]);
   $("issues").innerHTML = h.issues.map(i => `<li>${i}</li>`).join("");
 
-  $("tiles").innerHTML = [
+  const tiles = items => items.map(([n, v, u, d]) => `<div class="tile"><span>${n}</span><strong>${fmt(v, d)}</strong><small>${u}</small></div>`).join("");
+  $("solarTiles").innerHTML = tiles([
+    ["Tegangan panel", last.pv_v, "V", 2], ["Arus panel", last.pv_a, "A", 2],
+    ["Tegangan baterai", last.batt_v, "V", 2], ["Arus pengisian", last.batt_a, "A", 2],
+    ["Arus beban", last.load_a, "A", 2], ["Isi baterai", last.batt_soc, "%", 0]
+  ]);
+
+  $("tiles").innerHTML = tiles([
     ["Tinggi air", last.water_level_m, "m", 2], ["Hujan 1 jam", f.rain1h, "mm", 1],
     ["Tekanan", last.pressure_bar, "bar", 2], ["Getaran", last.vib_mms, "mm/s", 2],
     ["Suhu", last.temp_c, "°C", 1], ["Tegangan", last.voltage_v, "V", 0],
     ["Arus", last.current_a, "A", 2], ["Daya", last.power_kw, "kW", 2],
     ["Energi", last.energy_kwh, "kWh", 1], ["Faktor daya", last.pf, "", 2]
-  ].map(([n, v, u, d]) => `<div class="tile"><span>${n}</span><strong>${fmt(v, d)}</strong><small>${u}</small></div>`).join("");
+  ]);
 
   $("motorState").textContent = !online ? "tidak diketahui" : last.inv_running ? `JALAN, ${fmt(last.inv_freq_hz)} Hz` : "BERHENTI";
   $("start").disabled = $("setFreq").disabled = !online;   // STOP selalu bisa ditekan
@@ -123,6 +132,7 @@ function render({ rows, cmds }) {
   const view = rows.filter(r => Date.now() - new Date(r.ts) < 3600e3);
   chart("cWater", view, "water_level_m", "#0b6e8a"); chart("cRain", view, "rain_total_mm", "#3b5bdb");
   chart("cVib", view, "vib_mms", "#7048a8"); chart("cTemp", view, "temp_c", "#c4530a");
+  chart("cBatt", view, "batt_v", "#2b8a3e"); chart("cPv", view, "pv_v", "#d9480f");
   chart("cPress", view, "pressure_bar", "#1f7a4d"); chart("cPower", view, "power_kw", "#9a6700");
 
   const names = { start: "Jalankan", stop: "Stop", set_freq: "Atur frekuensi" };
