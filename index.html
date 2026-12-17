@@ -2,84 +2,171 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f3a33">
   <title>ALLSIGHT | Monitoring Banjir dan Rumah Pompa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <div>
-      <h1>ALLSIGHT</h1>
-      <p>Prediksi banjir dan predictive maintenance rumah pompa</p>
+  <!-- Layar pembuka -->
+  <div id="splash" aria-hidden="true">
+    <div class="glow"></div>
+    <div class="splash-logo">
+      <svg viewBox="0 0 48 48" class="mark"><use href="#logo"/></svg>
+      <strong>ALLSIGHT</strong>
+      <em>Rumah Pompa Workspace</em>
     </div>
-    <div class="head-right">
-      <span id="demoTag" class="pill warn" hidden>MODE DEMO: data simulasi</span>
-      <span id="online" class="pill">Menghubungkan…</span>
-    </div>
-  </header>
+  </div>
 
-  <main id="app">
-    <p id="appError" class="error"></p>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="logo" viewBox="0 0 48 48"><g fill="currentColor"><rect x="9" y="12" width="7" height="26" rx="3.5" transform="rotate(22 12.5 25)"/><rect x="21" y="12" width="7" height="26" rx="3.5" transform="rotate(22 24.5 25)"/><circle cx="37" cy="11" r="4.5"/></g></symbol>
+  </svg>
 
-    <section class="two">
-      <article class="card">
-        <h2>Prediksi banjir</h2>
-        <div id="floodStatus" class="status">…</div>
-        <dl id="floodInfo"></dl>
-      </article>
-      <article class="card">
-        <h2>Kesehatan pompa</h2>
-        <div id="healthStatus" class="status">…</div>
-        <dl id="healthInfo"></dl>
-        <ul id="issues"></ul>
-      </article>
-    </section>
+  <div class="shell" id="shell">
+    <nav class="rail" aria-label="Menu utama">
+      <div class="brand"><svg viewBox="0 0 48 48"><use href="#logo"/></svg></div>
+      <div class="nav">
+        <span class="nav-ind" id="navInd"></span>
+        <button data-view="home" title="Beranda">
+          <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></svg><span>Beranda</span></button>
+        <button data-view="sensor" title="Grafik sensor">
+          <svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Sensor</span></button>
+        <button data-view="surya" title="Panel surya">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Surya</span></button>
+        <button data-view="kontrol" title="Kontrol motor">
+          <svg viewBox="0 0 24 24"><path d="M12 2v9"/><path d="M5.6 6.6a9 9 0 1 0 12.8 0"/></svg><span>Kontrol</span></button>
+      </div>
+    </nav>
 
-    <section id="tiles" class="tiles"></section>
-
-    <section class="two">
-      <article class="card"><h2>Tinggi muka air (m)</h2><div class="chart"><canvas id="cWater"></canvas></div></article>
-      <article class="card"><h2>Curah hujan akumulasi (mm)</h2><div class="chart"><canvas id="cRain"></canvas></div></article>
-      <article class="card"><h2>Getaran (mm/s)</h2><div class="chart"><canvas id="cVib"></canvas></div></article>
-      <article class="card"><h2>Suhu motor (°C)</h2><div class="chart"><canvas id="cTemp"></canvas></div></article>
-      <article class="card"><h2>Tekanan (bar)</h2><div class="chart"><canvas id="cPress"></canvas></div></article>
-      <article class="card"><h2>Daya (kW)</h2><div class="chart"><canvas id="cPower"></canvas></div></article>
-    </section>
-
-    <section class="card">
-      <h2>Panel surya dan baterai</h2>
-      <div id="solarTiles" class="tiles"></div>
-    </section>
-
-    <section class="two">
-      <article class="card"><h2>Tegangan baterai (V)</h2><div class="chart"><canvas id="cBatt"></canvas></div></article>
-      <article class="card"><h2>Tegangan panel surya (V)</h2><div class="chart"><canvas id="cPv"></canvas></div></article>
-    </section>
-
-    <section class="two">
-      <article class="card">
-        <h2>Kontrol motor (inverter FGI)</h2>
-        <p>Status: <strong id="motorState">–</strong></p>
-        <label>Frekuensi: <output id="freqOut">30</output> Hz
-          <input type="range" id="freq" min="20" max="50" step="1" value="30">
-        </label>
-        <label class="pin">PIN operator
-          <input type="password" id="pin" inputmode="numeric" maxlength="6" autocomplete="off">
-        </label>
-        <p id="cmdMsg" class="note" role="status"></p>
-        <div class="buttons">
-          <button id="setFreq">Atur frekuensi</button>
-          <button id="start" class="primary">Jalankan</button>
-          <button id="stop" class="danger">STOP</button>
+    <main>
+      <header class="top">
+        <div>
+          <h1 id="viewTitle">Beranda</h1>
+          <p id="clock" class="muted">–</p>
         </div>
-        <p class="note">Tombol STOP di web bukan pengganti emergency stop fisik di panel.</p>
-      </article>
-      <article class="card">
-        <h2>Riwayat perintah</h2>
-        <table><thead><tr><th>Waktu</th><th>Perintah</th><th>Status</th></tr></thead><tbody id="cmds"></tbody></table>
-      </article>
-    </section>
-  </main>
+        <div class="top-right">
+          <span id="demoTag" class="pill warn" hidden>MODE DEMO</span>
+          <span id="online" class="pill">Menghubungkan…</span>
+        </div>
+      </header>
+      <p id="appError" class="error" role="alert"></p>
+
+      <!-- ===== BERANDA ===== -->
+      <section class="view" id="v-home">
+        <article class="card hero s12">
+          <div>
+            <h2 class="hero-title">Air & pompa, <em>selalu</em> terpantau</h2>
+            <p>Prediksi banjir dan predictive maintenance rumah pompa, diperbarui langsung dari lapangan.</p>
+          </div>
+          <div class="hero-side">
+            <span class="chip" id="heroMotor">Motor: –</span>
+            <button class="btn orange" data-view="kontrol">
+              <svg viewBox="0 0 24 24"><path d="M12 2v9"/><path d="M5.6 6.6a9 9 0 1 0 12.8 0"/></svg>Kontrol motor</button>
+          </div>
+        </article>
+
+        <article class="card s5">
+          <div class="card-head"><h2>Prediksi banjir</h2><span id="floodStatus" class="status">…</span></div>
+          <div class="big"><strong id="floodLevel">–</strong><small>m tinggi air</small></div>
+          <div class="gauge" id="gauge"><i id="gaugeMark"></i></div>
+          <div class="gauge-legend" id="gaugeLegend"></div>
+          <dl id="floodInfo"></dl>
+        </article>
+
+        <article class="card s4">
+          <div class="card-head"><h2>Kesehatan pompa</h2><span id="healthStatus" class="status">…</span></div>
+          <div class="ring-wrap">
+            <svg viewBox="0 0 120 120" class="ring"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring-fg" id="ringFg"/></svg>
+            <div class="ring-val"><strong id="healthScore">–</strong><small>/100</small></div>
+          </div>
+          <dl id="healthInfo"></dl>
+          <ul id="issues" class="issues"></ul>
+        </article>
+
+        <article class="card s3 motor-card">
+          <div class="card-head"><h2>Motor</h2><span class="chip" id="motorChip">–</span></div>
+          <div class="motor-body">
+            <div class="big"><strong id="motorHz">–</strong><small>Hz</small></div>
+            <div class="pill-bar" title="Frekuensi terhadap 50 Hz"><i id="motorBar"></i></div>
+          </div>
+          <button class="btn ghost" data-view="kontrol">Buka kontrol →</button>
+        </article>
+
+        <article class="card s12">
+          <div class="card-head"><h2>Pembacaan terkini</h2></div>
+          <div id="tiles" class="tiles"></div>
+        </article>
+
+        <article class="card s8">
+          <div class="card-head"><h2>Tinggi muka air (m), 1 jam terakhir</h2></div>
+          <div class="chart tall"><canvas id="cWater"></canvas></div>
+        </article>
+
+        <article class="card s4">
+          <div class="card-head"><h2>Peringatan</h2></div>
+          <ul id="alerts" class="alerts"></ul>
+        </article>
+      </section>
+
+      <!-- ===== SENSOR ===== -->
+      <section class="view" id="v-sensor">
+        <article class="card s6"><div class="card-head"><h2>Curah hujan akumulasi (mm)</h2></div><div class="chart"><canvas id="cRain"></canvas></div></article>
+        <article class="card s6"><div class="card-head"><h2>Getaran (mm/s)</h2></div><div class="chart"><canvas id="cVib"></canvas></div></article>
+        <article class="card s6"><div class="card-head"><h2>Suhu motor (°C)</h2></div><div class="chart"><canvas id="cTemp"></canvas></div></article>
+        <article class="card s6"><div class="card-head"><h2>Tekanan (bar)</h2></div><div class="chart"><canvas id="cPress"></canvas></div></article>
+        <article class="card s12"><div class="card-head"><h2>Daya (kW)</h2></div><div class="chart"><canvas id="cPower"></canvas></div></article>
+      </section>
+
+      <!-- ===== SURYA ===== -->
+      <section class="view" id="v-surya">
+        <article class="card s4 soc-card">
+          <div class="card-head"><h2>Isi baterai</h2></div>
+          <div class="soc">
+            <div class="pill-bar tall"><i id="socBar"></i></div>
+            <div class="big"><strong id="socVal">–</strong><small>%</small></div>
+          </div>
+        </article>
+        <article class="card s8">
+          <div class="card-head"><h2>Panel surya dan baterai</h2></div>
+          <div id="solarTiles" class="tiles"></div>
+        </article>
+        <article class="card s6"><div class="card-head"><h2>Tegangan baterai (V)</h2></div><div class="chart"><canvas id="cBatt"></canvas></div></article>
+        <article class="card s6"><div class="card-head"><h2>Tegangan panel surya (V)</h2></div><div class="chart"><canvas id="cPv"></canvas></div></article>
+      </section>
+
+      <!-- ===== KONTROL ===== -->
+      <section class="view" id="v-kontrol">
+        <article class="card s5 control">
+          <div class="card-head"><h2>Kontrol motor (inverter FGI)</h2></div>
+          <div class="state-row">
+            <span class="chip" id="motorState">–</span>
+          </div>
+          <label class="freq">
+            <span>Frekuensi</span>
+            <span class="freq-val"><output id="freqOut">30</output> Hz</span>
+            <input type="range" id="freq" min="20" max="50" step="1" value="30">
+          </label>
+          <label class="pin">PIN operator
+            <input type="password" id="pin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+          </label>
+          <div class="buttons">
+            <button id="setFreq" class="btn ghost">Atur frekuensi</button>
+            <button id="start" class="btn primary">Jalankan</button>
+          </div>
+          <button id="stop" class="btn danger stop-big">STOP</button>
+          <p id="cmdMsg" class="note" role="status"></p>
+          <p class="note">Tombol STOP di web bukan pengganti emergency stop fisik di panel.</p>
+        </article>
+        <article class="card s7">
+          <div class="card-head"><h2>Riwayat perintah</h2></div>
+          <ul id="cmds" class="cmds"></ul>
+        </article>
+      </section>
+    </main>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
