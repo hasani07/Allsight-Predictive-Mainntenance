@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ALLSIGHT | Monitoring Banjir dan Rumah Pompa</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>ALLSIGHT</h1>
+      <p>Prediksi banjir dan predictive maintenance rumah pompa</p>
+    </div>
+    <div class="head-right">
+      <span id="demoTag" class="pill warn" hidden>MODE DEMO: data simulasi</span>
+      <span id="online" class="pill">Menghubungkan…</span>
+      <button id="logout" hidden>Keluar</button>
+    </div>
+  </header>
+
+  <form id="login" class="card" hidden>
+    <h2>Masuk operator</h2>
+    <label>Email <input type="email" id="email" required autocomplete="username"></label>
+    <label>Password <input type="password" id="password" required autocomplete="current-password"></label>
+    <button class="primary">Masuk</button>
+    <p id="loginError" class="error"></p>
+  </form>
+
+  <main id="app" hidden>
+    <p id="appError" class="error"></p>
+
+    <section class="two">
+      <article class="card">
+        <h2>Prediksi banjir</h2>
+        <div id="floodStatus" class="status">…</div>
+        <dl id="floodInfo"></dl>
+      </article>
+      <article class="card">
+        <h2>Kesehatan pompa</h2>
+        <div id="healthStatus" class="status">…</div>
+        <dl id="healthInfo"></dl>
+        <ul id="issues"></ul>
+      </article>
+    </section>
+
+    <section id="tiles" class="tiles"></section>
+
+    <section class="two">
+      <article class="card"><h2>Tinggi muka air (m)</h2><div class="chart"><canvas id="cWater"></canvas></div></article>
+      <article class="card"><h2>Curah hujan akumulasi (mm)</h2><div class="chart"><canvas id="cRain"></canvas></div></article>
+      <article class="card"><h2>Getaran (mm/s)</h2><div class="chart"><canvas id="cVib"></canvas></div></article>
+      <article class="card"><h2>Suhu motor (°C)</h2><div class="chart"><canvas id="cTemp"></canvas></div></article>
+      <article class="card"><h2>Tekanan (bar)</h2><div class="chart"><canvas id="cPress"></canvas></div></article>
+      <article class="card"><h2>Daya (kW)</h2><div class="chart"><canvas id="cPower"></canvas></div></article>
+    </section>
+
+    <section class="two">
+      <article class="card">
+        <h2>Kontrol motor (inverter FGI)</h2>
+        <p>Status: <strong id="motorState">–</strong></p>
+        <label>Frekuensi: <output id="freqOut">30</output> Hz
+          <input type="range" id="freq" min="20" max="50" step="1" value="30">
+        </label>
+        <div class="buttons">
+          <button id="setFreq">Atur frekuensi</button>
+          <button id="start" class="primary">Jalankan</button>
+          <button id="stop" class="danger">STOP</button>
+        </div>
+        <p class="note">Tombol STOP di web bukan pengganti emergency stop fisik di panel.</p>
+      </article>
+      <article class="card">
+        <h2>Riwayat perintah</h2>
+        <table><thead><tr><th>Waktu</th><th>Perintah</th><th>Status</th></tr></thead><tbody id="cmds"></tbody></table>
+      </article>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="config.js"></script>
+  <script src="prediction.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
