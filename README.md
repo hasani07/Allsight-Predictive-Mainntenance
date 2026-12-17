@@ -11,11 +11,10 @@ belum diisi, web berjalan dalam **MODE DEMO** dengan data simulasi.
 1. Buat project di supabase.com.
 2. SQL Editor: ganti `GANTI-DENGAN-KUNCI-ACAK-PANJANG` di `supabase/schema.sql`, lalu jalankan.
    Simpan kunci itu untuk kode ESP32. Jangan unggah kunci aslinya ke GitHub.
-3. Authentication > Users > Add user (email + password operator).
-4. Salin User UID, lalu di SQL Editor:
-   `insert into operators (user_id) values ('UID-DI-SINI');`
-5. Matikan pendaftaran mandiri (Authentication > Sign In / Providers > Allow new users to sign up).
-6. Project Settings > API: salin URL dan kunci anon/publishable ke `config.js`.
+3. Di baris terakhir `schema.sql`, ganti `GANTI-PIN` dengan PIN 6 angka (di SQL Editor saja).
+4. Project Settings > API: salin URL dan kunci anon/publishable ke `config.js`.
+
+Semua orang bisa melihat data. Jalankan, Stop, dan atur frekuensi memerlukan PIN.
 
 ## Deploy ke Vercel
 Unggah folder ini ke repo GitHub, lalu di vercel.com: Add New > Project > import repo.

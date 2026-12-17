@@ -6,9 +6,12 @@ create table if not exists devices (
   key_hash bytea not null            -- sha256 dari kunci rahasia ESP32
 );
 
--- Hanya user yang terdaftar di sini yang boleh melihat data dan mengontrol motor.
-create table if not exists operators (
-  user_id uuid primary key references auth.users(id) on delete cascade
+-- PIN kontrol pompa (disimpan sebagai hash, tidak bisa dibaca dari web).
+create table if not exists control_pin (
+  id int primary key default 1 check (id = 1),
+  pin_hash bytea not null,
+  fails int not null default 0,
+  locked_until timestamptz
 );
 
 create table if not exists readings (
@@ -34,7 +37,6 @@ create table if not exists commands (
   id bigint generated always as identity primary key,
   device_id text not null references devices(id),
   created_at timestamptz not null default now(),
-  created_by uuid default auth.uid(),
   action text not null check (action in ('start','stop','set_freq')),
   value real,
   status text not null default 'pending'
@@ -59,24 +61,37 @@ create trigger trg_cancel_on_stop after insert on commands
   for each row execute function cancel_on_stop();
 
 -- ---------- Keamanan (Row Level Security) ----------
-alter table devices   enable row level security;
-alter table operators enable row level security;
-alter table readings  enable row level security;
-alter table commands  enable row level security;
+alter table devices     enable row level security;
+alter table control_pin enable row level security;
+alter table readings    enable row level security;
+alter table commands    enable row level security;
 
-create or replace function is_operator() returns boolean
-language sql stable security definer set search_path = public as
-$$ select exists (select 1 from operators where user_id = auth.uid()) $$;
+drop policy if exists public_readings on readings;
+create policy public_readings on readings for select to anon using (true);
+drop policy if exists public_commands on commands;
+create policy public_commands on commands for select to anon using (true);
 
-drop policy if exists read_readings on readings;
-create policy read_readings on readings for select to authenticated using (is_operator());
-
-drop policy if exists read_commands on commands;
-create policy read_commands on commands for select to authenticated using (is_operator());
-
-drop policy if exists add_commands on commands;
-create policy add_commands on commands for insert to authenticated
-  with check (is_operator() and created_by = auth.uid() and status = 'pending');
+-- ---------- Kontrol pompa dengan PIN ----------
+-- 5 kali salah = terkunci 5 menit.
+create or replace function send_command(p_device text, p_pin text, p_action text, p_value real default null)
+returns text
+language plpgsql security definer set search_path = public as $$
+declare p control_pin;
+begin
+  select * into p from control_pin where id = 1 for update;
+  if not found then return 'PIN belum diatur di database'; end if;
+  if p.locked_until > now() then return 'Terlalu banyak PIN salah. Coba lagi beberapa menit.'; end if;
+  if p.pin_hash is distinct from sha256(convert_to(coalesce(p_pin,''),'UTF8')) then
+    update control_pin set
+      fails = case when fails >= 4 then 0 else fails + 1 end,
+      locked_until = case when fails >= 4 then now() + interval '5 minutes' end
+    where id = 1;
+    return 'PIN salah';
+  end if;
+  update control_pin set fails = 0, locked_until = null where id = 1;
+  insert into commands (device_id, action, value) values (p_device, p_action, p_value);
+  return 'ok';
+end $$;
 
 -- ---------- Fungsi untuk ESP32 ----------
 create or replace function device_ok(p_device text, p_key text) returns boolean
@@ -124,10 +139,13 @@ begin
   where id = p_id and device_id = p_device and status = 'sent';
 end $$;
 
-revoke all on devices, operators, readings, commands from anon, authenticated;
+revoke all on devices, control_pin, readings, commands from anon, authenticated;
+grant select on readings, commands to anon;
+grant execute on function send_command(text,text,text,real) to anon;
 grant execute on function ingest_reading(text,text,jsonb) to anon;
 grant execute on function ack_command(text,text,bigint,boolean) to anon;
 grant select on readings, commands to authenticated;
+grant select on readings to anon;
 grant insert (device_id, action, value) on commands to authenticated;
 
 -- ---------- Data awal: GANTI kuncinya sebelum dijalankan ----------
@@ -135,3 +153,7 @@ insert into devices (id, name, key_hash) values
   ('rumah-pompa-1', 'Rumah Pompa 1',
    sha256(convert_to('GANTI-DENGAN-KUNCI-ACAK-PANJANG','UTF8')))
 on conflict (id) do nothing;
+
+-- GANTI-PIN dengan PIN 6 angka milik Anda (ketik di SQL Editor saja, jangan di GitHub).
+insert into control_pin (id, pin_hash) values (1, sha256(convert_to('GANTI-PIN','UTF8')))
+on conflict (id) do update set pin_hash = excluded.pin_hash, fails = 0, locked_until = null;

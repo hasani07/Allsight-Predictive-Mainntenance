@@ -25,11 +25,12 @@ function demoSource() {
   for (let i = 360; i > 0; i--) step(now - i * 10000, i < 180);
   return {
     async load() { step(Date.now(), true); return { rows, cmds: cmds.slice(-8).reverse() }; },
-    async send(action, value) {
+    async send(pin, action, value) {
       if (action === "start") running = true;
       if (action === "stop") running = false;
       if (action === "set_freq") hz = value;
       cmds.push({ id: nextId++, created_at: new Date().toISOString(), action, value, status: "done" });
+      return "ok";
     }
   };
 }
@@ -54,9 +55,11 @@ function supabaseSource(db) {
       if (c.error) throw c.error;
       return { rows, cmds: c.data };
     },
-    async send(action, value) {
-      const { error } = await db.from("commands").insert({ device_id: C.DEVICE_ID, action, value });
+    async send(pin, action, value) {
+      const { data, error } = await db.rpc("send_command",
+        { p_device: C.DEVICE_ID, p_pin: pin, p_action: action, p_value: value });
       if (error) throw error;
+      return data;
     }
   };
 }
@@ -141,28 +144,19 @@ async function refresh() {
 }
 
 async function command(action, value = null) {
-  try { await source.send(action, value); $("appError").textContent = ""; }
-  catch (e) { alert("Perintah gagal dikirim: " + e.message); }
+  const pin = $("pin").value;
+  if (!/^\d{6}$/.test(pin)) { $("cmdMsg").textContent = "Masukkan PIN 6 angka dulu."; $("pin").focus(); return; }
+  try {
+    const result = await source.send(pin, action, value);
+    $("cmdMsg").textContent = result === "ok" ? "Perintah terkirim." : result;
+    if (result !== "ok") $("pin").value = "";
+  } catch (e) { $("cmdMsg").textContent = "Perintah gagal dikirim: " + e.message; }
 }
 $("freq").oninput = e => $("freqOut").textContent = e.target.value;
 $("setFreq").onclick = () => command("set_freq", Number($("freq").value));
 $("start").onclick = () => confirm("Jalankan motor? Pastikan tidak ada orang di dekat pompa.") && command("start");
 $("stop").onclick = () => command("stop");
 
-function start(src) { source = src; $("login").hidden = true; $("app").hidden = false; clearTimeout(timer); refresh(); }
-
-if (DEMO) { $("demoTag").hidden = false; start(demoSource()); }
-else {
-  const db = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
-  $("logout").onclick = async () => { await db.auth.signOut(); location.reload(); };
-  $("login").onsubmit = async e => {
-    e.preventDefault();
-    const { error } = await db.auth.signInWithPassword({ email: $("email").value, password: $("password").value });
-    if (error) return $("loginError").textContent = error.message;
-    $("logout").hidden = false; start(supabaseSource(db));
-  };
-  db.auth.getSession().then(({ data }) => {
-    if (data.session) { $("logout").hidden = false; start(supabaseSource(db)); }
-    else { $("login").hidden = false; $("online").textContent = "Belum masuk"; }
-  });
-}
+if (DEMO) $("demoTag").hidden = false;
+source = DEMO ? demoSource() : supabaseSource(supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY));
+refresh();

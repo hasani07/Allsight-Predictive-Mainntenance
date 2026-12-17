@@ -36,6 +36,5 @@ th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line)}
 .note{color:var(--muted);font-size:12px}
 .error{color:var(--bad);margin:0}
 .error:empty{display:none}
-#login{max-width:340px;margin:60px auto;display:grid;gap:10px}
-#login input{width:100%;padding:8px;font:inherit;border:1px solid var(--line);border-radius:7px}
+.pin input{display:block;width:140px;margin:6px 0;padding:8px;font:inherit;border:1px solid var(--line);border-radius:7px}
 @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
