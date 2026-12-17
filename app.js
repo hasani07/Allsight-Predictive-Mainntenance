@@ -57,6 +57,13 @@ function supabaseSource(db) {
       if (c.error) throw c.error;
       return { rows, cmds: c.data };
     },
+    listen(onChange) {          // Supabase Realtime: web diberi tahu saat ada perubahan
+      if (!db.channel) return;
+      db.channel("allsight")
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "readings" }, onChange)
+        .on("postgres_changes", { event: "*", schema: "public", table: "commands" }, onChange)
+        .subscribe();
+    },
     async send(pin, action, value) {
       const { data, error } = await db.rpc("send_command",
         { p_device: C.DEVICE_ID, p_pin: pin, p_action: action, p_value: value });
@@ -142,15 +149,20 @@ function render({ rows, cmds }) {
 }
 
 // ---------- Mulai ----------
-let source, timer;
+let source, timer, loading = false, again = false;
 async function refresh() {
+  if (loading) { again = true; return; }    // jangan memuat dobel
+  loading = true; clearTimeout(timer);
   try { render(await source.load()); $("appError").textContent = ""; }
   catch (e) {
     $("appError").textContent = "Gagal memuat data: " + e.message;
     $("online").textContent = "Tidak terhubung"; $("online").className = "pill bad";
     $("floodStatus").textContent = $("healthStatus").textContent = "DATA TIDAK TERKINI";
   }
-  timer = setTimeout(refresh, DEMO ? 3000 : 5000);
+  loading = false;
+  // Cadangan kalau Realtime putus: tetap cek tiap 2 detik.
+  timer = setTimeout(refresh, again ? 0 : DEMO ? 3000 : 2000);
+  again = false;
 }
 
 async function command(action, value = null) {
@@ -159,6 +171,7 @@ async function command(action, value = null) {
   try {
     const result = await source.send(pin, action, value);
     $("cmdMsg").textContent = result === "ok" ? "Perintah terkirim." : result;
+    refresh();
     if (result !== "ok") $("pin").value = "";
   } catch (e) { $("cmdMsg").textContent = "Perintah gagal dikirim: " + e.message; }
 }
@@ -169,4 +182,5 @@ $("stop").onclick = () => command("stop");
 
 if (DEMO) $("demoTag").hidden = false;
 source = DEMO ? demoSource() : supabaseSource(supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY));
+if (source.listen) source.listen(() => refresh());
 refresh();
