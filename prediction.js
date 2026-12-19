@@ -153,6 +153,52 @@
       status: score >= 85 ? "BAIK" : score >= 60 ? "PERLU DIPANTAU" : "PERLU TINDAKAN" });
   }
 
-  const api = { slopePerHour, rainInWindow, rainClass, flood, health, vibStd, tempStd, vibZone, ISO_VIB };
+  // Jadwal servis: pilih yang paling cepat antara (1) sisa jam jalan dan (2) tren getaran/suhu.
+  // daily: hasil energy_daily, s: settings, hr: hasil health(), hoursNow: jam jalan terkini.
+  function service(daily, s, hr, hoursNow, now = Date.now()) {
+    const out = { days: null, reason: null, byHours: null, byCondition: null, sinceService: null,
+                  remainingH: null, avgDailyH: null, urgent: false, todo: [] };
+    if (!s) return out;
+    const today = new Date(now).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+    const past = (daily || []).filter(d => d.day < today).slice(-14);
+    const used = past.filter(d => num(d.run_h));
+    out.avgDailyH = used.length ? used.reduce((a, d) => a + Number(d.run_h), 0) / used.length : null;
+
+    if (num(hoursNow)) {
+      out.sinceService = Math.max(0, hoursNow - Number(s.last_service_hours || 0));
+      out.remainingH = Number(s.service_interval_h) - out.sinceService;
+      if (out.remainingH <= 0) out.byHours = 0;
+      else if (out.avgDailyH > 0.01) out.byHours = out.remainingH / out.avgDailyH;
+    }
+
+    const cond = [];
+    if (hr && hr.vib) {
+      if (hr.vib.zone === "C" || hr.vib.zone === "D") cond.push([0, `getaran sudah zona ${hr.vib.zone} (ISO 10816-1)`]);
+      else if (hr.vib.etaC != null) cond.push([hr.vib.etaC / 24, "tren getaran menuju zona C"]);
+    }
+    if (hr && hr.temp) {
+      if (hr.temp.zone !== "normal") cond.push([0, "suhu motor di atas batas waspada"]);
+      else if (hr.temp.etaWaspada != null) cond.push([hr.temp.etaWaspada / 24, "tren suhu motor naik"]);
+    }
+    cond.sort((a, b) => a[0] - b[0]);
+    if (cond.length) out.byCondition = cond[0][0];
+
+    const cands = [];
+    if (out.byHours != null) cands.push([out.byHours, out.remainingH <= 0 ? "jam jalan sudah melewati interval servis" : "sisa jam jalan sampai interval servis"]);
+    if (cond.length) cands.push(cond[0]);
+    cands.sort((a, b) => a[0] - b[0]);
+    if (cands.length) { out.days = cands[0][0]; out.reason = cands[0][1]; }
+    out.urgent = out.days != null && out.days < 3;
+
+    if (out.byHours != null && out.byHours <= (out.days ?? Infinity) + 0.01)
+      out.todo.push("Servis rutin: lumasi bearing, cek baut dudukan dan kopling, bersihkan saringan isap");
+    if (hr && hr.vib && (hr.vib.zone >= "C" || hr.vib.etaC != null))
+      out.todo.push("Getaran: cek kelurusan poros (alignment), keseimbangan impeler, dan kondisi bearing");
+    if (hr && hr.temp && (hr.temp.zone !== "normal" || hr.temp.etaWaspada != null))
+      out.todo.push("Suhu: cek kipas pendingin motor, beban berlebih, dan tegangan suplai");
+    return out;
+  }
+
+  const api = { slopePerHour, rainInWindow, rainClass, flood, health, service, vibStd, tempStd, vibZone, ISO_VIB };
   if (typeof module !== "undefined") module.exports = api; else root.Predict = api;
 })(this);

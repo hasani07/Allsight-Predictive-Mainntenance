@@ -16,6 +16,10 @@ belum diisi, web berjalan dalam **MODE DEMO** dengan data simulasi.
 
 Semua orang bisa melihat data. Jalankan, Stop, dan atur frekuensi memerlukan PIN.
 
+## Fitur energi, servis, mode otomatis, Telegram
+Lihat `supabase/PANDUAN-FITUR-BARU.md`. Ringkasnya: jalankan `supabase/tambah-fitur.sql`,
+lalu (opsional) bot Telegram lewat `supabase/functions/allsight-telegram` + `supabase/tambah-telegram.sql`.
+
 ## Deploy ke Vercel
 Unggah folder ini ke repo GitHub, lalu di vercel.com: Add New > Project > import repo.
 Framework Preset: **Other**. Build Command kosong. Klik Deploy.
