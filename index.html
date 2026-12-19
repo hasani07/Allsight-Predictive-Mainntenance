@@ -303,13 +303,13 @@
           <div class="level-edit">
             <div class="ruler" id="ruler" aria-hidden="true"></div>
             <div class="fields">
-              <label>Batas bahaya (notifikasi) <span><input type="number" step="0.05" min="0" id="s_level_alarm"> m</span></label>
-              <label>Batas nyala (minta konfirmasi) <span><input type="number" step="0.05" min="0" id="s_level_on"> m</span></label>
-              <label>Batas mati otomatis <span><input type="number" step="0.05" min="0" id="s_level_off"> m</span></label>
+              <label>Batas bahaya (notifikasi) <span><input type="text" inputmode="decimal" autocomplete="off" id="s_level_alarm"> m</span></label>
+              <label>Batas nyala (minta konfirmasi) <span><input type="text" inputmode="decimal" autocomplete="off" id="s_level_on"> m</span></label>
+              <label>Batas mati otomatis <span><input type="text" inputmode="decimal" autocomplete="off" id="s_level_off"> m</span></label>
               <label>Proteksi pompa kering
                 <span class="seg" id="drySeg" role="radiogroup"><button data-dry="off" role="radio">Mati</button><button data-dry="on" role="radio">Aktif</button></span></label>
-              <label>Batas kering <span><input type="number" step="0.05" min="0" id="s_level_dry"> m</span></label>
-              <label>Frekuensi saat nyala otomatis <span><input type="number" step="1" min="20" max="50" id="s_auto_freq"> Hz</span></label>
+              <label>Batas kering <span><input type="text" inputmode="decimal" autocomplete="off" id="s_level_dry"> m</span></label>
+              <label>Frekuensi saat nyala otomatis <span><input type="text" inputmode="decimal" autocomplete="off" id="s_auto_freq"> Hz</span></label>
             </div>
           </div>
         </article>
@@ -320,18 +320,18 @@
               <span class="seg" id="srcSeg" role="radiogroup"><button data-src="pln" role="radio">PLN</button><button data-src="genset" role="radio">Genset</button></span></label>
             <label>Golongan tarif PLN
               <select id="tariffPreset"></select></label>
-            <label>Tarif per kWh <span>Rp <input type="number" step="0.01" min="0" id="s_tariff_rp"></span></label>
-            <label>Harga solar per liter <span>Rp <input type="number" step="50" min="0" id="s_diesel_rp"></span></label>
-            <label>Konsumsi genset <span><input type="number" step="0.01" min="0.05" max="1.9" id="s_genset_l_per_kwh"> L/kWh</span></label>
+            <label>Tarif per kWh <span>Rp <input type="text" inputmode="decimal" autocomplete="off" id="s_tariff_rp"></span></label>
+            <label>Harga solar per liter <span>Rp <input type="text" inputmode="decimal" autocomplete="off" id="s_diesel_rp"></span></label>
+            <label>Konsumsi genset <span><input type="text" inputmode="decimal" autocomplete="off" id="s_genset_l_per_kwh"> L/kWh</span></label>
           </div>
           <p class="note">Tarif PLN triwulan IV 2026 (Okt–Des), tidak berubah dari triwulan sebelumnya. Rumah pompa milik pemerintah umumnya golongan P-1. Cek golongan di rekening listrik. Genset kecil umumnya 0,3–0,4 L/kWh.</p>
         </article>
         <article class="card s6">
           <div class="card-head"><h2>Servis dan batas peringatan</h2></div>
           <div class="fields">
-            <label>Interval servis <span><input type="number" step="50" min="50" id="s_service_interval_h"> jam jalan</span></label>
-            <label>Batas getaran (notifikasi) <span><input type="number" step="0.1" min="0" id="s_vib_alarm"> mm/s</span></label>
-            <label>Batas suhu motor (notifikasi) <span><input type="number" step="1" min="0" id="s_temp_alarm"> °C</span></label>
+            <label>Interval servis <span><input type="text" inputmode="decimal" autocomplete="off" id="s_service_interval_h"> jam jalan</span></label>
+            <label>Batas getaran (notifikasi) <span><input type="text" inputmode="decimal" autocomplete="off" id="s_vib_alarm"> mm/s</span></label>
+            <label>Batas suhu motor (notifikasi) <span><input type="text" inputmode="decimal" autocomplete="off" id="s_temp_alarm"> °C</span></label>
           </div>
           <p class="note">Interval servis mengikuti buku manual pompa/motor (mis. pelumasan bearing). Batas getaran bawaan 4,5 mm/s = batas zona C/D ISO 10816-1 kelas I.</p>
         </article>

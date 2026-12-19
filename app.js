@@ -728,6 +728,15 @@ $("tariffPreset").innerHTML = TARIFFS.map(([n], i) => `<option value="${i}">${n}
 const NUM_FIELDS = ["level_alarm", "level_on", "level_off", "level_dry", "auto_freq", "tariff_rp", "diesel_rp", "genset_l_per_kwh",
   "service_interval_h", "vib_alarm", "temp_alarm"];
 let formMode = "manual", formSrc = "pln", formDry = false, liveLevel = null;
+// Terima koma atau titik sebagai desimal: "0,6" = "0.6". Titik ribuan (1.699,53) juga dipahami.
+function parseNum(v) {
+  let t = String(v ?? "").trim().replace(/\s/g, "");
+  if (!t) return NaN;
+  if (t.includes(",") && t.includes(".")) t = t.replace(/\./g, "").replace(",", ".");
+  else t = t.replace(",", ".");
+  return /^-?\d*\.?\d+$/.test(t) ? Number(t) : NaN;
+}
+const showNum = v => ok(v) ? String(Number(v)).replace(".", ",") : "";
 
 function segSet(box, attr, val) {
   box.querySelectorAll("button").forEach(b => { const on = b.dataset[attr] === val; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
@@ -738,7 +747,7 @@ function modeHelp() {
     : "Manual: pompa hanya jalan dari tombol di menu Kontrol.";
 }
 function ruler() {
-  const v = k => Number($("s_" + k).value);
+  const v = k => parseNum($("s_" + k).value) || 0;
   const max = Math.max(v("level_alarm") * 1.25, (liveLevel || 0) * 1.1, 0.5);
   const pos = x => Math.max(0, Math.min(100, x / max * 100));
   const lines = [["level_alarm", "Bahaya", "#c62828"], ["level_on", "Nyala", "#c2581c"], ["level_off", "Mati", "#17694f"], ["level_dry", "Kering", "#7a5b00"]];
@@ -750,7 +759,7 @@ function fillSettings(settings, S, last) {
   const stamp = settings ? settings.updated_at || JSON.stringify(settings) : "default";
   if (!formDirty && stamp !== formStamp) {
     formStamp = stamp;
-    for (const k of NUM_FIELDS) $("s_" + k).value = S[k];
+    for (const k of NUM_FIELDS) $("s_" + k).value = showNum(S[k]);
     formMode = S.mode; formSrc = S.power_source; formDry = !!S.dry_protect;
     const i = TARIFFS.findIndex(([n, v]) => n.startsWith(S.tariff_name) || S.tariff_name.startsWith(n.split(" (")[0]));
     $("tariffPreset").value = i >= 0 && TARIFFS[i][1] === Number(S.tariff_rp) ? i : TARIFFS.length - 1;
@@ -762,7 +771,7 @@ function fillSettings(settings, S, last) {
 }
 document.querySelectorAll("#v-atur input, #v-atur select").forEach(el => el.addEventListener("input", () => {
   if (el.id !== "setPin") formDirty = true;
-  if (el.id === "tariffPreset") { const t = TARIFFS[el.value]; if (t[1] != null) $("s_tariff_rp").value = t[1]; }
+  if (el.id === "tariffPreset") { const t = TARIFFS[el.value]; if (t[1] != null) $("s_tariff_rp").value = showNum(t[1]); }
   ruler();
 }));
 $("modeSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; formMode = b.dataset.mode; formDirty = true; segSet($("modeSeg"), "mode", formMode); modeHelp(); };
@@ -773,11 +782,22 @@ $("setSave").onclick = async () => {
   const pin = $("setPin").value;
   if (!/^\d{6}$/.test(pin)) { $("setMsg").textContent = "Masukkan PIN 6 angka dulu."; $("setPin").focus(); return; }
   const data = { mode: formMode, power_source: formSrc, dry_protect: formDry };
+  const LABEL = { level_alarm: "Batas bahaya", level_on: "Batas nyala", level_off: "Batas mati", level_dry: "Batas kering",
+    auto_freq: "Frekuensi otomatis", tariff_rp: "Tarif", diesel_rp: "Harga solar", genset_l_per_kwh: "Konsumsi genset",
+    service_interval_h: "Interval servis", vib_alarm: "Batas getaran", temp_alarm: "Batas suhu" };
   for (const k of NUM_FIELDS) {
-    const v = $("s_" + k).value;
-    if (!ok(v)) { $("setMsg").textContent = "Ada isian kosong atau bukan angka."; $("s_" + k).focus(); return; }
-    data[k] = Number(v);
+    const v = parseNum($("s_" + k).value);
+    if (!Number.isFinite(v) || v < 0) { $("setMsg").textContent = `${LABEL[k]}: isi dengan angka, misalnya 0,6`; $("s_" + k).focus(); return; }
+    data[k] = v;
   }
+  const f2 = x => String(x).replace(".", ",");
+  const bad = !(data.level_dry < data.level_off) ? `Batas kering (${f2(data.level_dry)}) harus lebih kecil dari batas mati (${f2(data.level_off)}).`
+    : !(data.level_off < data.level_on) ? `Batas mati (${f2(data.level_off)}) harus lebih kecil dari batas nyala (${f2(data.level_on)}).`
+    : !(data.level_on <= data.level_alarm) ? `Batas nyala (${f2(data.level_on)}) tidak boleh lebih besar dari batas bahaya (${f2(data.level_alarm)}).`
+    : !(data.auto_freq >= 20 && data.auto_freq <= 50) ? "Frekuensi otomatis harus 20 sampai 50 Hz."
+    : !(data.genset_l_per_kwh > 0 && data.genset_l_per_kwh < 2) ? "Konsumsi genset harus di antara 0 dan 2 L/kWh."
+    : null;
+  if (bad) { $("setMsg").textContent = bad; return; }
   const t = TARIFFS[$("tariffPreset").value];
   data.tariff_name = t[1] != null ? t[0].split(" (")[0] : "Tarif manual";
   if (data.mode === "auto" && lastData && lastData.settings && lastData.settings.mode !== "auto" &&

@@ -499,7 +499,8 @@ grant execute on function log_event(text,text,text,text,text) to anon;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function decide_auto_internal(bigint,boolean,text) to service_role;
-    grant select on readings, settings, events to service_role;
+    grant execute on function energy_daily(text,int) to service_role;
+    grant select on readings, settings, events, auto_requests, commands to service_role;
   end if;
 end $$;
 
